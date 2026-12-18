@@ -1,0 +1,623 @@
+/*
+ * Life Dashboard stylesheet.
+ * Single CSS file for the whole dashboard (Req 1.1, 8.3).
+ * Sections below mirror the page layout described in the design document.
+ *
+ * Class-name contract consumed by js/app.js:
+ *   - Task rows render as            <li class="task-row"> with a checkbox,
+ *     <span class="task-label">, and .task-edit / .task-delete buttons.
+ *   - A completed task row also carries the `done` class on the <li>.
+ *   - Inline edit renders           <li class="task-row editing"> holding
+ *     <form class="task-edit-row"> with .edit-input, .edit-save, .edit-cancel.
+ *   - Quick links render             <div class="link-item"> in #link-grid,
+ *     each holding an <a class="link-button"> and a .link-remove button.
+ *   - Empty widgets render           an element with class `empty-state`
+ *     (a <li> inside #task-list, a <div> inside #link-grid).
+ *   - Timer completion adds          the `flash` class to #timer-card (Req 4.5).
+ */
+
+/* ==========================================================================
+   Base / reset
+   System font stack, box-sizing, colors, and shared typography defaults.
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Theme tokens (Reqs 9.1–9.2, design decision 9): every color, surface,
+   border, and shadow lives as a custom property on :root (light palette).
+   The [data-theme="dark"] block below overrides only the token values, so
+   switching the html[data-theme] attribute restyles the whole dashboard
+   instantly inside this single stylesheet (Req 8.3). */
+
+:root {
+  color-scheme: light;
+  --page-bg: #f3f4f6;
+  --card-bg: #ffffff;
+  --text-primary: #1f2937;
+  --text-muted: #6b7280;
+  --text-faint: #9ca3af;
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --border: #e5e7eb;
+  --danger: #dc2626;
+  --success: #059669;
+  --radius: 12px;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 4px 12px rgba(0, 0, 0, 0.06);
+  --on-accent: #ffffff;
+  --button-bg: #f9fafb;
+  --button-bg-hover: #eef0f3;
+  --button-bg-active: #e2e5ea;
+  --input-bg: #ffffff;
+  --flash-bg: #fef3c7;
+  --row-bg: #fbfcfd;
+  --row-done-bg: #f6f7f9;
+  --danger-bg: #fff7f7;
+  --danger-border: #fecaca;
+  --danger-bg-hover: #fee2e2;
+  --success-strong: #047857;
+  --link-hover-bg: #eef2fe;
+}
+
+/* Dark palette: same token names, dark-friendly values. Only colors and
+   shadows differ, so layout and typography stay identical across modes.
+   Completed-task dimming uses a still-readable faint text tone, and the
+   completion flash keeps an amber surface that stands out on dark cards. */
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page-bg: #111827;
+  --card-bg: #1f2937;
+  --text-primary: #e5e7eb;
+  --text-muted: #9ca3af;
+  --text-faint: #8a93a5;
+  --accent: #3b82f6;
+  --accent-strong: #60a5fa;
+  --border: #374151;
+  --danger: #f87171;
+  --success: #34d399;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.4);
+  --on-accent: #ffffff;
+  --button-bg: #374151;
+  --button-bg-hover: #4b5563;
+  --button-bg-active: #566274;
+  --input-bg: #111827;
+  --flash-bg: #7c4a1e;
+  --row-bg: #283344;
+  --row-done-bg: #1b2534;
+  --danger-bg: #3a1d1d;
+  --danger-border: #7f2a2a;
+  --danger-bg-hover: #4c2222;
+  --success-strong: #6ee7b7;
+  --link-hover-bg: #2b3a55;
+}
+
+html {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  /* System font stack only: no external fonts or CDNs (Req 8.1). */
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background-color: var(--page-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+  color: inherit;
+}
+
+/* Shared button and input styling used by all three widgets. */
+
+button {
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--button-bg);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+button:hover {
+  background-color: var(--button-bg-hover);
+}
+
+button:active {
+  background-color: var(--button-bg-active);
+}
+
+button[type="submit"] {
+  border-color: var(--accent-strong);
+  background-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+button[type="submit"]:hover {
+  background-color: var(--accent-strong);
+}
+
+input[type="text"] {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--input-bg);
+  min-width: 0;
+}
+
+input[type="text"]:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ==========================================================================
+   Layout: grid page layout
+   Header plus a CSS Grid of three cards (timer, todo list, quick links)
+   with a single responsive breakpoint for narrow widths.
+   ========================================================================== */
+
+body {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "header"
+    "main";
+  align-content: start;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 2.5rem;
+  gap: 1.5rem;
+}
+
+.greeting-header {
+  grid-area: header;
+}
+
+.dashboard-grid {
+  grid-area: main;
+  display: grid;
+  grid-template-columns: minmax(15rem, 1fr) minmax(18rem, 1.35fr) minmax(18rem, 1.1fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+
+/* ==========================================================================
+   Greeting header
+   Time, date, and time-of-day greeting shown in the page header.
+   ========================================================================== */
+
+.greeting-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.5rem;
+  padding: 1rem 1.25rem;
+  background-color: var(--card-bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+#greeting {
+  flex: 1 1 auto;
+}
+
+#clock {
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#date {
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* Theme toggle control in the header (Reqs 9.1–9.2). Sits at the end of the
+   flex header row; js/app.js keeps its visible label and aria-pressed state
+   in sync with the applied theme. */
+
+#theme-toggle {
+  flex: 0 0 auto;
+  align-self: center;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Timer card
+   Focus timer card: countdown display, start/stop/reset controls.
+   Includes the timer completion flash animation cue (Req 4.5).
+   ========================================================================== */
+
+.card {
+  background-color: var(--card-bg);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.card > h2 {
+  color: var(--text-muted);
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+}
+
+#timer-display {
+  font-size: 3.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  margin: 0.75rem 0;
+  color: var(--text-primary);
+}
+
+/* Session-length control: labeled number input beside the countdown display
+   (Req 10.1). Uses theme tokens so both palettes keep it readable. */
+
+.timer-duration {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.timer-duration label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.timer-duration input {
+  width: 5rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--card-bg);
+}
+
+.timer-duration input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.timer-controls {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: auto;
+}
+
+/* Completion cue: js/app.js adds .flash to #timer-card when the countdown
+   reaches zero. Repeating for a while keeps the cue visible (Req 4.5). */
+
+@keyframes timer-flash {
+  0%,
+  100% {
+    background-color: var(--card-bg);
+    box-shadow: var(--shadow);
+  }
+  50% {
+    background-color: var(--flash-bg);
+    box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.55), var(--shadow);
+  }
+}
+
+.flash {
+  animation: timer-flash 700ms ease-in-out 6;
+}
+
+/* ==========================================================================
+   Todo card
+   To-do list card: add form, task rows, edit mode, and the completed-task
+   state (`.done` strikethrough/dim presentation, Req 5.6).
+   ========================================================================== */
+
+#task-form,
+#link-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+#task-form label,
+#link-form label {
+  width: 100%;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+#task-form input,
+#link-form input {
+  flex: 1 1 9rem;
+}
+
+#task-form input {
+  flex-basis: 12rem;
+}
+
+/* Sort control: renders above #task-list; js/app.js sets the select's value
+   from the persisted dashboard.taskSort mode and re-renders on change
+   (Reqs 11.1, 11.2). */
+
+.task-sort {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.task-sort label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.task-sort select {
+  font: inherit;
+  color: inherit;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--input-bg);
+  min-width: 0;
+}
+
+.task-sort select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+#task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--row-bg);
+}
+
+.task-row input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--success);
+}
+
+.task-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.task-row .task-edit,
+.task-row .task-delete,
+.link-item .link-remove {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.8rem;
+  border-radius: 6px;
+}
+
+.task-row .task-delete {
+  color: var(--danger);
+  border-color: var(--danger-border);
+  background-color: var(--danger-bg);
+}
+
+.task-row .task-delete:hover {
+  background-color: var(--danger-bg-hover);
+}
+
+/* Completed-task state: strike through and dim the label (Reqs 5.2, 5.6). */
+
+.task-row.done .task-label {
+  text-decoration: line-through;
+  color: var(--text-faint);
+}
+
+.task-row.done {
+  background-color: var(--row-done-bg);
+  border-color: var(--border);
+}
+
+.task-row.done .task-edit,
+.task-row.done .task-delete {
+  opacity: 0.6;
+}
+
+/* Inline edit mode: a compact form row replacing the checkbox/label pair. */
+
+.task-row.editing {
+  flex-wrap: wrap;
+}
+
+.task-edit-row {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.task-edit-row .edit-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.95rem;
+}
+
+.task-edit-row .edit-save,
+.task-edit-row .edit-cancel {
+  padding: 0.25rem 0.55rem;
+  font-size: 0.8rem;
+}
+
+.task-edit-row .edit-save {
+  border-color: var(--success);
+  background-color: var(--success);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.task-edit-row .edit-save:hover {
+  background-color: var(--success-strong);
+}
+
+/* ==========================================================================
+   Quick links card
+   Quick links card: add form and the rendered grid of link buttons
+   with their remove controls.
+   ========================================================================== */
+
+#link-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.6rem;
+}
+
+.link-item {
+  display: flex;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+
+.link-item .link-button {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.4rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--button-bg);
+  color: var(--text-primary);
+  font-weight: 500;
+  text-decoration: none;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.link-item .link-button:hover {
+  background-color: var(--link-hover-bg);
+  border-color: var(--accent);
+}
+
+.link-item .link-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.link-item .link-remove {
+  flex: 0 0 auto;
+  padding: 0 0.5rem;
+  font-size: 0.9rem;
+  color: var(--danger);
+  border-color: var(--danger-border);
+  background-color: var(--danger-bg);
+}
+
+.link-item .link-remove:hover {
+  background-color: var(--danger-bg-hover);
+}
+
+/* Inline validation feedback shown inside the link add form (Req 6.5).
+   js/app.js renders the message into a p.form-error inside #link-form and
+   clears its text when a submission is accepted. */
+
+#link-form .form-error {
+  width: 100%;
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--danger);
+}
+
+#link-form .form-error:empty {
+  display: none;
+}
+
+/* ==========================================================================
+   Empty-state presentation
+   Usable empty states for the todo list and quick links widgets (Req 2.4).
+   ========================================================================== */
+
+#task-list .empty-state,
+#link-grid .empty-state {
+  display: block;
+  padding: 1rem 0.75rem;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--text-faint);
+  font-size: 0.9rem;
+  text-align: center;
+  background-color: var(--row-bg);
+}
+
+#link-grid .empty-state {
+  grid-column: 1 / -1;
+}
+
+/* ==========================================================================
+   Responsive breakpoint
+   Single breakpoint that stacks the widget cards at narrow widths.
+   ========================================================================== */
+
+@media (max-width: 48rem) {
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .greeting-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
+
+  #timer-display {
+    font-size: 2.75rem;
+  }
+}
