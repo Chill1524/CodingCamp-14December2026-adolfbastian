@@ -1,8 +1,7 @@
 /**
  * Life Dashboard application script.
  * Single vanilla JavaScript file for the whole dashboard (Req 1.1, 8.3).
- * The sections below mirror the module layout in the design document;
- * implementations are filled in by later tasks.
+ * The sections below mirror the module layout in the design document.
  */
 
 /* ==========================================================================
@@ -18,6 +17,7 @@ const Store = {
     LINKS: "dashboard.quickLinks",
     TIMER_DURATION: "dashboard.timerDuration",
     TASK_SORT: "dashboard.taskSort",
+    THEME: "dashboard.theme",
   },
 
   /**
@@ -119,6 +119,63 @@ function startClock() {
 }
 
 /* ==========================================================================
+ * Settings: theme preference
+ * Persisted light/dark selection with OS-preference fallback on first visit.
+ * ========================================================================== */
+const Settings = (() => {
+  const rootEl = document.documentElement;
+  const toggleEl = document.getElementById("theme-toggle");
+  const VALID_THEMES = ["light", "dark"];
+  let currentTheme = "light";
+  let controlsBound = false;
+
+  function getSystemTheme() {
+    try {
+      return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light";
+    } catch (err) {
+      return "light";
+    }
+  }
+
+  function renderTheme() {
+    rootEl.setAttribute("data-theme", currentTheme);
+    if (toggleEl) {
+      const darkActive = currentTheme === "dark";
+      toggleEl.textContent = darkActive ? "☀️ Light mode" : "🌙 Dark mode";
+      toggleEl.setAttribute("aria-label", darkActive ? "Switch to light mode" : "Switch to dark mode");
+      toggleEl.setAttribute("aria-pressed", String(darkActive));
+    }
+  }
+
+  function hydrate() {
+    const saved = Store.load(Store.KEYS.THEME);
+    currentTheme = VALID_THEMES.indexOf(saved) !== -1 ? saved : getSystemTheme();
+    renderTheme();
+  }
+
+  function toggle() {
+    currentTheme = currentTheme === "dark" ? "light" : "dark";
+    Store.save(Store.KEYS.THEME, currentTheme);
+    renderTheme();
+  }
+
+  function bindControls() {
+    if (controlsBound || !toggleEl) return;
+    controlsBound = true;
+    toggleEl.addEventListener("click", toggle);
+  }
+
+  return {
+    get theme() { return currentTheme; },
+    hydrate,
+    toggle,
+    bindControls,
+  };
+})();
+
+/* ==========================================================================
  * Timer: focus timer widget
  * Configurable durationMs (hydrated from dashboard.timerDuration),
  * remainingMs/endsAt/running state, start/stop/reset handlers,
@@ -167,10 +224,7 @@ const Timer = (() => {
       return DEFAULT_DURATION_MINUTES;
     }
     const minutes = Math.round(stored);
-    if (minutes < MIN_DURATION_MINUTES) {
-      return DEFAULT_DURATION_MINUTES; // out-of-range payloads fall back (Req 10.4)
-    }
-    return Math.min(minutes, MAX_DURATION_MINUTES); // clamp high values into range
+    return Math.min(MAX_DURATION_MINUTES, Math.max(MIN_DURATION_MINUTES, minutes));
   }
 
   // Widget state.
@@ -1132,6 +1186,9 @@ const Links = (() => {
  * cause double wiring.
  */
 function init() {
+  Settings.hydrate();
+  Settings.bindControls();
+
   Todos.hydrate();
   Links.hydrate();
 
